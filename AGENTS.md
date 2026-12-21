@@ -4,3 +4,22 @@
 > **Agent/PR governance:** Read [Oreslang central AGENTS.md](https://github.com/ores-truffle-oreslang/.github/blob/main/AGENTS.md). **Drafts:** at 72h of the CURRENT Draft cycle (creation if opened Draft; latest genuine Ready→Draft otherwise), automatically mark Ready when exact-head material tests PASS and no `keep-as-draft`, `not-ready`, or legacy `keep-draft` label is present. Recheck labels and CI before promotion; **Ready review clock then starts at zero**. Ready <72h: Codex/ChatGPT + Claude/Opus + `ORESoftware` + `the1mills`; Ready 72–240h: one verified independent reviewer and passing CI, no conflicts, mandatory competing/overlapping PR audit with semantic updates to current or competing PRs; Ready ≥240h: fresh post-boundary four-party review. Returning to Draft resets Ready cycle. Never bypass GitHub protections or game lifecycle events. **AttoLang migration:** [atto-lang](https://github.com/atto-lang) is primary; no exact counterpart is confirmed. Check the [migration map](https://github.com/ores-truffle-oreslang/.github/blob/main/governance/atto-migration-map.json) and choose a destination explicitly; never assume parity.
 <!-- org-merge-review-policy:end -->
 
+
+## AI authorship and model provenance
+
+Follow the [canonical AttoLang policy](https://github.com/atto-lang/.github/blob/main/AGENTS.md#ai-authorship-and-model-provenance) on every AI-created or AI-assisted change.
+
+- End each AI-assisted commit message with a blank line and these Git trailers, one per line. Replace placeholders with runtime-reported values. Use `unknown` for unavailable fields. Never infer a model from an account, tool, writing style or requested alias.
+
+```text
+AI-Assisted: true
+AI-Provider: <provider>
+AI-Model: <exact-model-id>
+AI-Agent: <agent-or-harness>
+AI-Role: <contribution>
+AI-Attribution: self-reported
+```
+
+- In every PR you open or update, maintain an **AI provenance** section listing each contributor's provider, model, agent, role and evidence level. Distinguish who opened the PR from who wrote, tested, reviewed or integrated the change. Identify your model in AI reviews separately.
+- Apply the corresponding lowercase PR labels `ai-provider:<provider>`, `model:<model>`, `agent:<agent>`, `ai-role:<role>` and `provenance:self-reported`. Use `authorship:multi-model` for multiple contributing models. Never use review or approval labels for authorship. Preserve other contributors' labels and all governance holds. If labels are unavailable or unauthorized, record the missing labels in the PR and report the gap.
+- Preserve attribution through amendments, rebases, cherry-picks, conflict resolution and squash merges. Retain each contributor's role and add your own. Never claim verified identity without independent evidence. Keep human Git identities intact and omit secrets, private prompts and sensitive identifiers. Attribution never substitutes for tests or approvals.
