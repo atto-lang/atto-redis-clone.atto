@@ -1,23 +1,23 @@
-// Executable Atto actor KV smoke using the currently supported actor
-// field model. NOT sealed handle_state, WAL, disk storage or a TCP server.
-// A production version must replace direct fields with sealed state loans.
+// Executable Atto actor KV smoke. The actor reaches its map only through
+// handle_state. NOT a WAL, disk storage or a TCP server.
 define actor KvShardSmoke as
   let Map<string,int> values;
 
   on_start(): void {
-    self.values = ~map<string,int>();
+    val values = Map.of<string,int>();
+    self.handle_state(critical-write |s| -> { s.values = values; });
     return;
   }
 
   receive(ActorMail<string> mail): void {
     if mail.value == "set"; do
-      self.values.set("answer", 41);
+      self.handle_state(critical-write |s| -> { s.values.set("answer", 41); });
       self.send("set");
       return;
     fi
     if mail.value == "get"; do
       // Absent GET must never throw or resurrect a deleted key.
-      val found = self.values.get_optional("answer");
+      val found = self.handle_state(critical-read |s| -> s.values.get_optional("answer"));
       if found.is_none(); do
         self.send("nil");
       else
@@ -30,7 +30,8 @@ define actor KvShardSmoke as
       return;
     fi
     if mail.value == "delete"; do
-      val bool removed = self.values.delete("answer");
+      val bool removed = self.handle_state(critical-read |s| -> s.values.get_optional("answer")).is_some();
+      self.handle_state(critical-write |s| -> { s.values.delete("answer"); });
       if removed; do
         self.send("delete");
       else
