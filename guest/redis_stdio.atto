@@ -3,7 +3,7 @@
 // networking are NOT implemented. Strings are ASCII hex of arbitrary bytes.
 // The host transports frames only; SET/GET/DEL state lives in this guest.
 pub routine main(): void {
-  let Map<string,string> values = ~map<string,string>();
+  val Map<string,string> values = Map.of<string,string>();
   stdio.println("READY");
   loop {
     val Option<string> incoming = stdio.stdin.read_line();
