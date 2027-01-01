@@ -43,6 +43,10 @@ rust/target/release/resp_conformance 127.0.0.1:6390   # redis-server 8.x: 231 pa
 rust/target/release/resp_conformance 127.0.0.1:6380   # AttoRedis:        231 passed, 0 failed
 ```
 
+## Re-run on 2027-01-01
+
+The server had stopped compiling, because the language changed after the runs on this page. It is updated to current Atto: `mut` on the socket parameter, `take!` where a call gives an object away, no `borrow` in signatures, `Map.of` for the store. On atto-source.java `c5d7ee1a25` it passes all 231 checks again. Throughput was not measured again.
+
 ## Throughput update: Java main `1e9d67b9eb` (current)
 
 After oreslang-source.java #3050 (memoized suspension analysis), running with `-XX:-DontCompileHugeMethods` via `scripts/run-native-server.sh`, on the same machine and method (median of 3, redis-server in the same run):

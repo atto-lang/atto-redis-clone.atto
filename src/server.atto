@@ -15,7 +15,7 @@
 
 // ---- reply encoding --------------------------------------------------
 
-pub fnc decimal(int value): Bytes {
+pub fnc decimal_bytes(int value): Bytes {
   // Integer division is not yet specified portably (spec 17), so digits are
   // produced by subtracting powers of ten: at most 9 steps per digit.
   if value == 0 then return Bytes.from_list([48]); fi
@@ -60,11 +60,11 @@ pub fnc error_reply(string text): Bytes {
 }
 
 pub fnc integer_reply(int value): Bytes {
-  return Bytes.from_list([58]).concat(decimal(value)).concat(crlf());
+  return Bytes.from_list([58]).concat(decimal_bytes(value)).concat(crlf());
 }
 
 pub fnc bulk(Bytes value): Bytes {
-  val header = Bytes.from_list([36]).concat(decimal(value.size())).concat(crlf());
+  val header = Bytes.from_list([36]).concat(decimal_bytes(value.size())).concat(crlf());
   return header.concat(value).concat(crlf());
 }
 
@@ -73,7 +73,7 @@ pub fnc null_bulk(): Bytes { return Bytes.from_list([36, 45, 49, 13, 10]); }
 // ---- command names ---------------------------------------------------
 
 // ASCII case-insensitive comparison against an upper-case command name.
-pub fnc is_command(borrow Bytes word, string upper): bool {
+pub fnc is_command(Bytes word, string upper): bool {
   val want = Bytes.from_string(upper);
   if word.size() != want.size() then return false; fi
   let int i = 0;
@@ -91,7 +91,7 @@ pub fnc is_command(borrow Bytes word, string upper): bool {
 // Request: (op, key, value, reply). op: 0 stop, 1 GET, 2 SET, 3 DEL, 4 EXISTS.
 // Reply: (status, payload). status: 0 nil, 1 value, 2 count in payload size.
 pub async fnc store_loop(Channel<Tuple[int, Bytes, Bytes, Channel<Tuple[int, Bytes, int]>]> requests): void {
-  let Map<Bytes, Bytes> data = ~map<Bytes, Bytes>();
+  val Map<Bytes, Bytes> data = Map.of<Bytes, Bytes>();
   loop {
     [const op, const key, const value, const reply] = await (nb readch requests);
     if op == 0 then return; fi
@@ -124,7 +124,7 @@ pub async fnc store_loop(Channel<Tuple[int, Bytes, Bytes, Channel<Tuple[int, Byt
 // ---- RESP2 framing ---------------------------------------------------
 
 // Parse a non-negative decimal in [start, limit). Returns -1 if malformed.
-pub fnc parse_count(borrow Bytes buf, int start, int limit): int {
+pub fnc parse_count(Bytes buf, int start, int limit): int {
   if limit <= start || limit - start > 10 then return -1; fi
   let int n = 0;
   let int i = start;
@@ -139,7 +139,7 @@ pub fnc parse_count(borrow Bytes buf, int start, int limit): int {
 
 // Find the CRLF that ends a header starting at `start`; -1 if incomplete,
 // -2 if a bare LF or an over-long header is seen.
-pub fnc line_end(borrow Bytes buf, int start): int {
+pub fnc line_end(Bytes buf, int start): int {
   val int lf = buf.index_of(10, start);
   if lf == -1 then
     if buf.size() - start > 32 then return -2; fi
@@ -153,14 +153,14 @@ pub fnc line_end(borrow Bytes buf, int start): int {
 // Try to parse one complete command at `pos`. Returns (end offset, args):
 // end is 0 if more bytes are needed or -1 on a protocol error, and args is
 // filled only when the whole command is present.
-pub fnc parse_command(borrow Bytes buf, int pos): Tuple[int, List[Bytes]] {
+pub fnc parse_command(Bytes buf, int pos): Tuple[int, List[Bytes]] {
   let mut List<Bytes> args = [];
   if pos >= buf.size() then return (0, args); fi
   if buf.byte_at(pos) != 42 then return (-1, args); fi
-  val int head = line_end(rt borrow buf, pos + 1);
+  val int head = line_end(buf, pos + 1);
   if head == -2 then return (-1, args); fi
   if head == -1 then return (0, args); fi
-  val int argc = parse_count(rt borrow buf, pos + 1, head);
+  val int argc = parse_count(buf, pos + 1, head);
   if argc < 1 || argc > 1024 then return (-1, args); fi
   let int cursor = head + 2;
   let int index = 0;
@@ -170,10 +170,10 @@ pub fnc parse_command(borrow Bytes buf, int pos): Tuple[int, List[Bytes]] {
     if index == argc then break; fi
     if cursor >= buf.size() then return (0, args); fi
     if buf.byte_at(cursor) != 36 then return (-1, args); fi
-    val int line = line_end(rt borrow buf, cursor + 1);
+    val int line = line_end(buf, cursor + 1);
     if line == -2 then return (-1, args); fi
     if line == -1 then return (0, args); fi
-    val int length = parse_count(rt borrow buf, cursor + 1, line);
+    val int length = parse_count(buf, cursor + 1, line);
     if length < 0 || length > 1048576 then return (-1, args); fi
     val int body = line + 2;
     if body + length + 2 > buf.size() then return (0, args); fi
@@ -196,32 +196,32 @@ pub fnc parse_command(borrow Bytes buf, int pos): Tuple[int, List[Bytes]] {
 
 pub async fnc ask(Channel<Tuple[int, Bytes, Bytes, Channel<Tuple[int, Bytes, int]>]> requests,
                   Channel<Tuple[int, Bytes, int]> reply,
-                  int op, Bytes key, Bytes value): Tuple[int, Bytes, int] {
-  await (nb writech requests, (op, key, value, reply));
+                  int op, rebind Bytes key, rebind Bytes value): Tuple[int, Bytes, int] {
+  await (nb writech requests, (op, take! key, take! value, reply));
   return await (nb readch reply);
 }
 
 // Execute one parsed command. Returns (reply bytes, close-after-write).
 pub async fnc execute(Channel<Tuple[int, Bytes, Bytes, Channel<Tuple[int, Bytes, int]>]> requests,
                       Channel<Tuple[int, Bytes, int]> reply,
-                      List<Bytes> args): Tuple[Bytes, bool] {
+                      rebind List<Bytes> args): Tuple[Bytes, bool] {
   val int argc = args.size;
   val name = args.get(0).copy();
-  if is_command(rt borrow name, "GET") then
+  if is_command(name, "GET") then
     if argc != 2 then return (error_reply("ERR wrong number of arguments for 'get' command"), false); fi
     [const status, const payload, const ignored] = await ask(requests, reply, 1, args.get(1).copy(), Bytes.empty());
     if status == 0 then return (null_bulk(), false); fi
     return (bulk(payload), false);
   fi
-  if is_command(rt borrow name, "SET") then
+  if is_command(name, "SET") then
     if argc != 3 then return (error_reply("ERR syntax error"), false); fi
     await ask(requests, reply, 2, args.get(1).copy(), args.get(2).copy());
     return (simple("OK"), false);
   fi
-  if is_command(rt borrow name, "DEL") || is_command(rt borrow name, "EXISTS") then
+  if is_command(name, "DEL") || is_command(name, "EXISTS") then
     if argc < 2 then return (error_reply("ERR wrong number of arguments"), false); fi
     let int op = 3;
-    if is_command(rt borrow name, "EXISTS") then op = 4; fi
+    if is_command(name, "EXISTS") then op = 4; fi
     let int total = 0;
     let int i = 1;
     loop {
@@ -232,20 +232,20 @@ pub async fnc execute(Channel<Tuple[int, Bytes, Bytes, Channel<Tuple[int, Bytes,
     }
     return (integer_reply(total), false);
   fi
-  if is_command(rt borrow name, "PING") then
+  if is_command(name, "PING") then
     if argc == 1 then return (simple("PONG"), false); fi
     if argc == 2 then return (bulk(args.get(1).copy()), false); fi
     return (error_reply("ERR wrong number of arguments for 'ping' command"), false);
   fi
-  if is_command(rt borrow name, "ECHO") then
+  if is_command(name, "ECHO") then
     if argc != 2 then return (error_reply("ERR wrong number of arguments for 'echo' command"), false); fi
     return (bulk(args.get(1).copy()), false);
   fi
-  if is_command(rt borrow name, "QUIT") then return (simple("OK"), true); fi
+  if is_command(name, "QUIT") then return (simple("OK"), true); fi
   return (error_reply("ERR unknown command"), false);
 }
 
-pub async fnc session(NioConnection socket,
+pub async fnc session(mut NioConnection socket,
                       Channel<Tuple[int, Bytes, Bytes, Channel<Tuple[int, Bytes, int]>]> requests): void {
   val Channel<Tuple[int, Bytes, int]> reply = Channel.new<Tuple[int, Bytes, int]>(1);
   let pending = Bytes.empty();
@@ -265,7 +265,7 @@ pub async fnc session(NioConnection socket,
     let int pos = 0;
     let bool close_after = false;
     loop {
-      [const next, let args] = parse_command(rt borrow pending, pos);
+      [const next, let args] = parse_command(pending, pos);
       if next == 0 then break; fi
       if next == -1 then
         out = out.concat(error_reply("ERR Protocol error"));
@@ -273,7 +273,7 @@ pub async fnc session(NioConnection socket,
         break;
       fi
       pos = next;
-      [const response, const quit] = await execute(requests, reply, args);
+      [const response, const quit] = await execute(requests, reply, take! args);
       out = out.concat(response);
       if quit then
         close_after = true;
@@ -300,7 +300,7 @@ pub async routine main(): void {
     let Future<void> store = task { await store_loop(requests); return; };
     loop {
       val socket = await listener.accept_async();
-      let Future<void> client = task { await session(socket, requests); return; };
+      let Future<void> client = task { await session(take! socket, requests); return; };
     }
   }
   return;
