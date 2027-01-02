@@ -1,11 +1,11 @@
 // Executable Atto actor KV smoke. The actor reaches its map only through
 // handle_state. NOT a WAL, disk storage or a TCP server.
 define actor KvShardSmoke as
-  let Map<string,int> values;
+  state { let Map<string,int> values; }
 
   on_start(): void {
-    val values = Map.of<string,int>();
-    self.handle_state(critical-write |s| -> { s.values = values; });
+    val next_values = Map.of<string,int>();
+    self.handle_state(critical-write |s| -> { s.values = next_values; });
     return;
   }
 
