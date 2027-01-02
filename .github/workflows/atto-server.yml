@@ -1,0 +1,50 @@
+name: Atto server on the current Java compiler
+
+# The .atto files here are real programs. A change of the language or of the compiler
+# can break them, so they run every night, and when a change to them is ready.
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '**.atto'
+      - rust/src/bin/resp_conformance.rs
+      - ci/atto-server.sh
+      - .github/workflows/atto-server.yml
+  workflow_dispatch:
+    inputs:
+      compiler-ref:
+        description: atto-source.java commit or branch
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: redis
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: atto-lang/atto-source.java
+          ref: ${{ inputs.compiler-ref || 'main' }}
+          path: compiler
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: { version: '25.3', java-version: '25', distribution: graalvm }
+      - name: Build the compiler
+        working-directory: compiler
+        run: |
+          git log -1 --oneline
+          # A second try, because downloads can fail.
+          mvn -B -ntp -q test-compile || mvn -B -ntp -q test-compile
+      - name: Run the server and the guests
+        run: redis/ci/atto-server.sh compiler
