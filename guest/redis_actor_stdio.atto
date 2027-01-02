@@ -2,16 +2,18 @@
 // Ephemeral: no WAL/fsync or persistent storage. Commands are serialized by
 // the single trusted stdin driver, which sends one token stream at a time.
 // Actor owns the actual map and applies SET / GET / DEL exclusively.
-// The actor reaches its fields only through handle_state.
+// The actor reaches its state only through handle_state.
 define actor RedisKvActor as
-  let Map<string,string> values;
-  let string operation = "";
-  let string key = "";
-  let int phase = 0;
+  state {
+    let Map<string,string> values;
+    let string operation = "";
+    let string key = "";
+    let int phase = 0;
+  }
 
   on_start(): void {
-    val values = Map.of<string,string>();
-    self.handle_state(critical-write |s| -> { s.values = values; });
+    val next_values = Map.of<string,string>();
+    self.handle_state(critical-write |s| -> { s.values = next_values; });
     return;
   }
 
