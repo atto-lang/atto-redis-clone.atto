@@ -16,6 +16,8 @@ Keep working legacy `.ores`, CLI/package/ABI and wire identifiers until separate
 
 Run: `ATTO_JDK=<Labs JDK 25> ATTO_GRAAL_UP=<Graal 25.3.4.1 jars> scripts/run-native-server.sh /abs/oreslang-source.java` (listens on 127.0.0.1:6380).
 
+Test: `ci/atto-server.sh <built atto-source.java checkout>` runs the 231 checks and five small guests. The workflow `atto-server.yml` does this every night on the current Java compiler.
+
 The older sections below describe JDK-bridged experiments. Their RESP parsing ran in host Java, so their throughput figures are **not** AttoLang performance.
 
 ## Standalone Java reference comparator — volatile, host-only
