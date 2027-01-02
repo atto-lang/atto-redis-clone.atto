@@ -4,7 +4,7 @@
 define actor Counter as {
   let total: int = 0;
   pub fnc on_message(int n): int {
-    total = total + n;
+    set total <- total + n;
     return total;
   }
 }
