@@ -23,7 +23,7 @@ pub fnc decimal_bytes(int value): Bytes {
   let mut List<int> digits = [];
   if n < 0 then
     digits.add(45);
-    n = 0 - n;
+    set n <- 0 - n;
   fi
   val powers = [1000000000000000000, 100000000000000000, 10000000000000000,
                 1000000000000000, 100000000000000, 10000000000000, 1000000000000,
@@ -37,14 +37,14 @@ pub fnc decimal_bytes(int value): Bytes {
     let int digit = 0;
     loop {
       if n < power then break; fi
-      n = n - power;
-      digit = digit + 1;
+      set n <- n - power;
+      set digit <- digit + 1;
     }
     if digit > 0 || started || power == 1 then
       digits.add(48 + digit);
-      started = true;
+      set started <- true;
     fi
-    p = p + 1;
+    set p <- p + 1;
   }
   return Bytes.from_list(digits);
 }
@@ -80,9 +80,9 @@ pub fnc is_command(Bytes word, string upper): bool {
   loop {
     if i == word.size() then return true; fi
     let int c = word.byte_at(i);
-    if c >= 97 && c <= 122 then c = c - 32; fi
+    if c >= 97 && c <= 122 then set c <- c - 32; fi
     if c != want.byte_at(i) then return false; fi
-    i = i + 1;
+    set i <- i + 1;
   }
 }
 
@@ -132,8 +132,8 @@ pub fnc parse_count(Bytes buf, int start, int limit): int {
     if i == limit then return n; fi
     val int c = buf.byte_at(i);
     if c < 48 || c > 57 then return -1; fi
-    n = n * 10 + (c - 48);
-    i = i + 1;
+    set n <- n * 10 + (c - 48);
+    set i <- i + 1;
   }
 }
 
@@ -180,14 +180,14 @@ pub fnc parse_command(Bytes buf, int pos): Tuple[int, List[Bytes]] {
     if buf.byte_at(body + length) != 13 || buf.byte_at(body + length + 1) != 10 then return (-1, args); fi
     starts.add(body);
     lengths.add(length);
-    cursor = body + length + 2;
-    index = index + 1;
+    set cursor <- body + length + 2;
+    set index <- index + 1;
   }
   let int k = 0;
   loop {
     if k == argc then break; fi
     args.add(buf.slice(starts.get(k), starts.get(k) + lengths.get(k)));
-    k = k + 1;
+    set k <- k + 1;
   }
   return (cursor, args);
 }
@@ -221,14 +221,14 @@ pub async fnc execute(Channel<Tuple[int, Bytes, Bytes, Channel<Tuple[int, Bytes,
   if is_command(name, "DEL") || is_command(name, "EXISTS") then
     if argc < 2 then return (error_reply("ERR wrong number of arguments"), false); fi
     let int op = 3;
-    if is_command(name, "EXISTS") then op = 4; fi
+    if is_command(name, "EXISTS") then set op <- 4; fi
     let int total = 0;
     let int i = 1;
     loop {
       if i == argc then break; fi
       [const status, const payload, const count] = await ask(requests, reply, op, args.get(i).copy(), Bytes.empty());
-      total = total + count;
-      i = i + 1;
+      set total <- total + count;
+      set i <- i + 1;
     }
     return (integer_reply(total), false);
   fi
@@ -255,7 +255,7 @@ pub async fnc session(mut NioConnection socket,
       await socket.close_async();
       return;
     fi
-    pending = pending.concat(chunk);
+    set pending <- pending.concat(chunk);
     if pending.size() > 2097152 then
       await socket.write_owned_bytes_async(error_reply("ERR Protocol error: request too large"));
       await socket.close_async();
@@ -268,15 +268,15 @@ pub async fnc session(mut NioConnection socket,
       [const next, let args] = parse_command(pending, pos);
       if next == 0 then break; fi
       if next == -1 then
-        out = out.concat(error_reply("ERR Protocol error"));
-        close_after = true;
+        set out <- out.concat(error_reply("ERR Protocol error"));
+        set close_after <- true;
         break;
       fi
-      pos = next;
+      set pos <- next;
       [const response, const quit] = await execute(requests, reply, take! args);
-      out = out.concat(response);
+      set out <- out.concat(response);
       if quit then
-        close_after = true;
+        set close_after <- true;
         break;
       fi
     }
@@ -285,7 +285,7 @@ pub async fnc session(mut NioConnection socket,
       await socket.close_async();
       return;
     fi
-    pending = pending.slice(pos, pending.size());
+    set pending <- pending.slice(pos, pending.size());
   }
 }
 
